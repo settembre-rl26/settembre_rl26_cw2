@@ -12,7 +12,7 @@
   <build_depend>control_msgs</build_depend>
   <build_depend>trajectory_msgs</build_depend>
   <build_depend>yaml-cpp</build_depend>
-
+  
   <depend>sensor_msgs</depend>
   <depend>geometry_msgs</depend>
   <depend>kdl_parser</depend>
@@ -20,7 +20,8 @@
   <depend>urdf</depend>
   <depend>tf2_ros</depend>
   <depend>tf2_geometry_msgs</depend>
-  
+  <depend>aruco_msgs</depend>
+
   <exec_depend>rclcpp</exec_depend>
   <exec_depend>rclcpp_action</exec_depend>
   <exec_depend>std_msgs</exec_depend>

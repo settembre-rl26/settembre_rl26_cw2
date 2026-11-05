@@ -1,233 +1,224 @@
-# armando_sim
+# Robotics Lab 2026 — Classwork 2
 
-🤖 **Simulation workspace for Armando, a 4-DOF robotic arm in ROS 2 Humble.**
+## Armando: ArUco Markers and KDL Inverse Kinematics
 
-## 📚 Index
+This project integrates simulated visual perception with inverse kinematics in ROS 2. A camera in Gazebo detects an ArUco marker; an adapter converts the detection into a target pose; and the provided KDL IK solver commands Armando towards a reachable target.
 
-- [Overview](#overview)
-- [Repository Structure](#repository-structure)
-- [Docker Environment](#docker-environment)
-- [ROS 2 Packages in `src`](#ros-2-packages-in-src)
-- [Quick Start](#quick-start)
+**Environment:** ROS 2 Humble · Gazebo Harmonic · Docker · C++ · `aruco_ros`
 
----
+## 1. Pipeline
 
-## Overview
-
-This repository contains the core packages used to simulate **Armando**, a 4-DOF robotic arm developed for educational and research purposes.
-
-The project has two main goals:
-
-1. **Technical reference**: document the software architecture and runtime logic of the robotic arm in a ROS 2 Humble environment.
-2. **Operational guide**: provide a practical workflow for developing, extending, and testing a generic robotic manipulator in simulation before deploying software to real hardware.
-
-The repository is designed to provide a reproducible development environment based on Docker, reducing host-side dependency conflicts and making the simulation stack easier to share across different machines.
-
----
-
-## 🧭 At-a-Glance Workflow
-
-```mermaid
-flowchart LR
-    A[Host Machine] --> B[Docker Scripts]
-    B --> C[Containerized ROS 2 Humble Env]
-    C --> D[armando_description]
-    C --> E[armando_controller]
-    D --> F[Gazebo + RViz]
-    E --> G[Pose Control / Pick & Place / IK]
+```text
+Gazebo camera
+  ├── /camera/image_raw
+  └── /camera/camera_info
+          │
+          ▼
+aruco_ros / marker_publisher
+  /aruco_marker_publisher/markers  (aruco_msgs/msg/MarkerArray)
+          │
+          ▼
+aruco_adapter_node  [target_id, marker_offset]
+  /target_pose                    (geometry_msgs/msg/PoseStamped)
+          │
+          ▼
+armando_ik_kdl_node
+  KDL IK → joint_trajectory_controller → Armando
 ```
 
----
+The simulator is started **separately** from the perception–IK pipeline, as specified in the assignment.
 
-## Repository Structure
+## 2. ArUco marker configuration
 
-The workspace is organized around two main directories:
-
-- **`docker_scripts/`**: scripts and configuration used to build, run, and access the Docker-based development environment.
-- **`src/`**: ROS 2 packages and simulation assets, including robot description, controllers, sensors, worlds, and launch files.
-
-This setup keeps the host system clean while giving every developer the same execution environment.
-
-### 🗂️ Structure Scheme
-
-```
-armando_sim/
-├── docker_scripts/
-│   ├── Dockerfile
-│   ├── docker_build_image.sh
-│   ├── docker_run_container.sh
-│   └── docker_connect.sh
-└── src/
-    ├── armando_description/
-    └── armando_controller/
-```
-
----
-
-## Docker Environment
-
-The `docker_scripts/` directory contains the automation needed to manage the container lifecycle.
-
-| File | Purpose |
+| Setting | Value |
 | --- | --- |
-| **`Dockerfile`** | Defines the base image built around Ubuntu 22.04 and ROS 2 Humble, installs Gazebo Harmonic support, and prepares the workspace used inside the container. |
-| **`docker_build_image.sh`** | Builds the Docker image. Run it the first time and whenever the Dockerfile changes. |
-| **`docker_run_container.sh`** | Starts the container and configures X11 forwarding so GUI applications such as Gazebo and RViz can run from inside the container. |
-| **`docker_connect.sh`** | Opens an additional shell inside a running container, which is useful for monitoring topics or running commands in parallel. |
+| Dictionary | `DICT_ARUCO_ORIGINAL` (Original ArUco) |
+| Marker ID | `28` |
+| Black marker side | `100 mm` (`0.10 m`) |
+| Detector `marker_size` | `0.10` m |
+| Pose reference frame | `base_link` |
+| Camera optical frame | `camera_optical_frame` |
 
-### Why Docker Is Used
+The marker is packaged as a Gazebo model (`armando_description/models/aruco_marker_28/`) with an SDF plane and PNG texture, and included in `armando_workbench.sdf`. Its pose was chosen so it is visible to Armando's camera and not hidden beneath the robot.
 
-Containerization is a technical choice, not just a convenience feature. It provides:
 
-1. **Isolation**: every developer uses the same versions of ROS 2, Gazebo, and related dependencies.
-2. **Faster setup**: environment provisioning takes minutes instead of manually reproducing a full robotics stack.
-3. **Portability**: software developed in simulation can be transferred more reliably to the onboard computer used on the real robot.
+## 3. Docker and environment changes
 
----
+The Docker setup was adapted for this classwork:
 
-## ROS 2 Packages in `src`
+- **`Dockerfile`:** the `ROS_DOMAIN_ID` setting was changed for the project environment.
+- **`Dockerfile`:** `ros-humble-aruco-ros` was added to the ROS package installation list (together with its dependencies), so a new container has the marker detector available without manual installation:   ```ros-humble-aruco-ros \ ```
+- **`docker_run_container.sh` (customized run script):** graphics-device permissions for `/dev/dri/*` are handled dynamically using `chmod`, video-group access is configured, and the script checks `DISPLAY` and enables X11 access through `xhost`. These changes allow the Gazebo GUI to access the display/GPU in the local Docker setup. Restrict graphics-device and X-server permissions to the minimum necessary for your environment.
 
-The `src/` directory contains the main ROS 2 packages that define the **Armando** simulation stack. The workspace is split into two complementary modules: one focused on robot modeling and simulation assets, and one focused on control.
+The original run/connect workflow uses the scripts under `docker_scripts/`. If your checkout uses `docker_run_container.sh` instead of `a_docker_run_container.sh`, use the actual run script containing the graphics changes. **Commit that modified script**, not just this README.
 
-### armando_description
+## 4. Getting started from a clean machine
 
-This package defines the physical and visual representation of the robot. It includes the URDF/Xacro description, simulated sensors, Gazebo worlds, RViz configuration, and launch files.
+### Prerequisites
 
-#### Main contents
+- Linux host with Docker Engine and Git.
+- Working graphical session (X11/XWayland as configured by the Docker run script).
+- Access to the Gazebo graphics devices where applicable.
 
-- **`urdf/`**: Xacro files describing the robotic arm, including links, joints, and sensor definitions.
-- **`meshes/`** and **`models/`**: 3D geometry and simulation assets for the robot and the environment.
-- **`worlds/`**: SDF worlds used in simulation (e.g., a workbench environment).
-- **`launch/`**: launch files used to start the robot description stack, Gazebo, and RViz.
-- **`config/`**: RViz and controller configuration files for a ready-to-use visualization setup.
-- **`CMakeLists.txt`** and **`package.xml`**: build configuration and package metadata.
+### Clone and build
 
-#### Launch files
+**On the host:**
 
-The `armando_description` package includes two main launch files that coordinate the startup of the software environment. Although they are commonly used together, they serve different purposes:
+```bash
+git clone https://github.com/settembre-rl26/settembre_rl26_cw2.git
+cd settembre_rl26_cw2/docker_scripts
+./docker_build_image.sh
+./docker_run_container.sh
+```
+The container run process also do ```colcon build```, so it is sufficient to just run ```source install/setup.bash```.
+For additional host terminals, run `./docker_connect.sh` in `docker_scripts/`, then source `source install/setup.bash` in each attached shell.
 
-- **`armando_gazebo.launch.py`**: Manages the physical simulation environment in **Gazebo Harmonic**. It computes the robot dynamics, simulates sensors, and loads the virtual world (`.sdf`). It is the simulation engine that generates the runtime data.
+
+Check the ArUco executable:
+```bash
+ros2 pkg executables aruco_ros
+# Expect: aruco_ros marker_publisher
+```
+
+
+## 5. Task 1 — Verify the provided KDL IK solver
+
+**Terminal 1 (container):**
 
 ```bash
 ros2 launch armando_description armando_gazebo.launch.py
 ```
 
-- **`armando_rviz.launch.py`**: Starts the monitoring and visualization interface in **RViz2**. It does not simulate physics; instead, it subscribes to runtime topics such as TF transforms and camera data, and renders them in a 3D view for the operator.
-
-```bash
-ros2 launch armando_description armando_rviz.launch.py
-```
-
----
-
-### armando_controller
-
-This package provides named joint-pose control, a timed pick-and-place
-trajectory sequence, and a generic Cartesian target solver.
-
-#### Main contents
-
-- **`src/`**: C++ source files for controller nodes.
-- **`include/`**: C++ header files.
-- **`config/`**: YAML configuration files for poses and controller parameters.
-- **`launch/`**: launch files for controller configurations such as KDL IK.
-- **`CMakeLists.txt`** and **`package.xml`**: build configuration and package metadata.
-
-#### Control modes
-
-**1. Predefined Pose Control**
-
-Sends the robot to specific joint configurations saved in `config/poses.yaml`. It uses an Action Client to ensure smooth and synchronized movements.
-
-```bash
-ros2 run armando_controller armando_controller_node --ros-args -p pose:="pos0"
-```
-
-> Replace `pos0` with the desired pose name, or use `home` to reset the arm to the zero position.
-
-**2. Automated Pick & Place**
-
-Executes a timed sequence of joint trajectories and publishes gripper
-attach/detach commands.
-
-```bash
-ros2 run armando_controller armando_pick_place_node
-```
-
-The current Gazebo world has no graspable objects or matching gripper plugins,
-so the sequence's attach/detach commands have no effect unless these are added.
-
-**3. KDL Inverse Kinematics**
-
-The generic KDL node subscribes to `/target_pose` (`geometry_msgs/msg/PoseStamped`),
-uses the pose's XYZ position as its target, checks the URDF joint limits, and
-sends a trajectory to the controller. End-effector orientation is not
-constrained.
+**Terminal 2 (same container):**
 
 ```bash
 ros2 launch armando_controller armando_ik_kdl.launch.py
 ```
 
-Publish a target pose (the example is expressed in `base_link`):
+**Terminal 3 (same container):**
 
 ```bash
 ros2 topic pub --once /target_pose geometry_msgs/msg/PoseStamped \
-  "{header: {frame_id: base_link}, pose: {position: {x: 0.2, y: 0.0, z: 0.3}, orientation: {w: 1.0}}}"
+  "{header: {frame_id: base_link}, \
+    pose: {position: {x: 0.2, y: 0.0, z: 0.3}, orientation: {w: 1.0}}}"
 ```
 
-The simulation and trajectory controller must be running first. The launch
-starts the KDL solver and supplies the expanded robot description. The
-standalone node can also be run with `ros2 run`, provided `robot_description`
-is supplied as a parameter.
+The solver obtains `robot_description` from the Xacro model, constructs its KDL chain and uses TF to express incoming targets in `base_link`. Its reported chain is **`base_link` → `crawer_base`**. The solver constrains **position only**, not the target orientation. Test both reachable and unreachable targets and inspect the solver logs.
 
-#### Useful commands
+Stop the standalone solver before starting the integrated pipeline, so it is not launched twice.
 
-**Send the robot to the Home position manually via the Action Server:**
+## 6. Task 2 — Detect the marker
+
+The marker texture is included as a model in the Gazebo world. After starting the simulation, inspect the camera stream:
 
 ```bash
-ros2 action send_goal /joint_trajectory_controller/follow_joint_trajectory control_msgs/action/FollowJointTrajectory "{
-    trajectory: {
-        joint_names: ['j0', 'j1', 'j2', 'j3'],
-        points: [{
-            positions: [0.0, 0.0, 0.0, 0.0],
-            velocities: [0.0, 0.0, 0.0, 0.0],
-            time_from_start: {sec: 2, nanosec: 0}
-        }]
-    }
-}"
+ros2 run rqt_image_view rqt_image_view
+# Select /camera/image_raw
 ```
 
-Alternatively, using the controller node:
+The integrated pipeline below starts `aruco_ros` with:
+
+- input remappings `/image` → `/camera/image_raw` and `/camera_info` → `/camera/camera_info`;
+- `marker_size = 0.10`, `reference_frame = base_link`, `camera_frame = camera_optical_frame`;
+- `image_is_rectified = true`, `use_sim_time = true`.
+
+To inspect detections after starting the pipeline:
 
 ```bash
-ros2 run armando_controller armando_controller_node --ros-args -p pose:="home"
+ros2 topic echo /aruco_marker_publisher/markers --once
+ros2 run rqt_image_view rqt_image_view
+# Select /aruco_marker_publisher/result
 ```
 
----
+Confirm that a detected marker has **`id: 28`** and a valid pose. The detector's `MarkerArray` output is the adapter input.
 
-## Quick Start
+## 7. Task 3 — Adapter and integrated launch
 
-To prepare and launch the environment for the first time:
+The `aruco_adapter_node` in `armando_controller`:
+
+1. Subscribes to `/aruco_marker_publisher/markers`.
+2. Selects the marker using the ROS parameter `target_id` (not a hard-coded filter).
+3. Computes a target at a configurable distance `d = marker_offset` along the marker's outward local Z-axis.
+4. Sets the target Z-axis to face the marker (a 180° local X rotation).
+5. Publishes `geometry_msgs/msg/PoseStamped` on `/target_pose`, retaining a frame TF can transform to `base_link`.
+
+The target translation is computed as:
+
+\[
+{}^{B}\mathbf{p}_{T} = {}^{B}\mathbf{p}_{M} + {}^{B}R_{M}\begin{bmatrix}0\\0\\d\end{bmatrix}.
+\]
+
+For orientation, \({}^{B}R_T = {}^{B}R_M R_x(\pi)\). The provided KDL solver uses only the position, but the target orientation is populated as required by the assignment.
+
+**Terminal 1:** keep Gazebo running.
+
+**Terminal 2:** launch perception, adapter and IK together:
 
 ```bash
-chmod +x docker_scripts/*.sh
-./docker_scripts/docker_build_image.sh
-./docker_scripts/docker_run_container.sh
+ros2 launch armando_controller armando_aruco_pipeline.launch.py \
+  target_id:=28 marker_offset:=0.10
 ```
 
-Once the container is running, you can attach additional shells with:
+Do **not** additionally start a standalone detector, adapter, or KDL solver when running the integrated pipeline.
+
+### Validation commands
 
 ```bash
-./docker_scripts/docker_connect.sh
+ros2 node list
+ros2 topic echo /aruco_marker_publisher/markers --once
+ros2 topic echo /target_pose --once
+ros2 topic info /target_pose -v
 ```
 
-Inside the container, start RViz and Gazebo:
+Expected pipeline nodes: `/aruco_marker_publisher`, `/aruco_adapter_node`, and `/armando_ik_kdl_node`. `/target_pose` must have the adapter as publisher and KDL as subscriber.
 
-```bash
-ros2 launch armando_description armando_rviz.launch.py
-ros2 launch armando_description armando_gazebo.launch.py
+## 8. Observed result
+
+In the completed simulation, marker **28** was detected and the adapter published a target in `base_link` close to:
+
+```yaml
+position:
+  x: 0.20093
+  y: 0.15028
+  z: 0.06102
 ```
 
-Now Armando is running inside the simulation environment. You can send it to
-predefined joint poses, run the timed motion sequence, or use the generic KDL
-IK solver with a target pose published on `/target_pose`.
+The KDL node reported:
+
+```text
+KDL IK ready (target topic: /target_pose, base: base_link, end effector: crawer_base).
+KDL solution at (0.201, 0.150, 0.061); sending trajectory.
+```
+
+Gazebo visually showed Armando moving towards the marker area. This verifies detection, target publication, IK solution, and trajectory submission; a quantitative end-effector tracking error was **not** measured.
+
+## 9. Key project files
+
+```text
+src/
+├── armando_description/
+│   ├── models/aruco_marker_28/
+│   │   ├── model.config
+│   │   ├── model.sdf
+│   │   └── materials/textures/aruco_28.png
+│   └── worlds/armando_workbench.sdf
+└── armando_controller/
+    ├── src/aruco_adapter_node.cpp
+    ├── launch/armando_aruco_pipeline.launch.py
+    ├── launch/armando_ik_kdl.launch.py
+    ├── CMakeLists.txt
+    └── package.xml
+
+docker_scripts/
+├── docker_build_image.sh
+├── docker_run_container.sh     # or customized a_docker_run_container.sh
+└── docker_connect.sh
+Dockerfile                       # use the path present in the repository
+```
+
+The tree highlights classwork-related files; the full Armando framework includes additional source files. Ensure that the committed repository contains the marker PNG, Gazebo model, updated Dockerfile and customized run script.
+
+
+## Assignment
+
+Robotics Lab 2026 — **Classwork 2: Armando: ArUco Markers and KDL IK** (Prof. Mario Selvaggio).

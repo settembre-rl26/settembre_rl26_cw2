@@ -5,7 +5,8 @@ ENV DEBIAN_FRONTEND=noninteractive \
     LANG=en_US.UTF-8 \
     LC_ALL=en_US.UTF-8 \
     HOME=/root \
-    ROS_DISTRO=humble
+    ROS_DISTRO=humble \
+    DISPLAY=:0
 
 WORKDIR /root
 
@@ -72,6 +73,7 @@ RUN apt-get update -o Acquire::Retries=5 && apt-get install -y --no-install-reco
     ros-humble-moveit-ros-move-group \
     ros-humble-moveit-plugins \
     ros-humble-moveit-kinematics \
+    ros-humble-aruco-ros \
     && rm -rf /var/lib/apt/lists/*
 
 # Build workspace
@@ -85,7 +87,7 @@ RUN echo '#!/bin/bash' > /entrypoint.sh && \
     echo 'source /root/ros2_ws/install/local_setup.bash' >> /entrypoint.sh && \
     echo 'export GZ_VERSION=harmonic' >> /entrypoint.sh && \
     echo 'export GZ_SIM_RESOURCE_PATH=/root/ros2_ws/install/armando_description/share:$GZ_SIM_RESOURCE_PATH' >> /entrypoint.sh && \
-    echo 'export ROS_DOMAIN_ID=97' >> /entrypoint.sh && \
+    echo 'export ROS_DOMAIN_ID=28' >> /entrypoint.sh && \
     echo 'exec "$@"' >> /entrypoint.sh && \
     chmod +x /entrypoint.sh
 
@@ -94,7 +96,7 @@ RUN echo "source /opt/ros/humble/setup.bash" >> /root/.bashrc \
     && echo "source /root/ros2_ws/install/setup.bash" >> /root/.bashrc \
     && echo "export GZ_VERSION=harmonic" >> /root/.bashrc \
     && echo "export GZ_SIM_RESOURCE_PATH=/root/ros2_ws/install/armando_description/share:\$GZ_SIM_RESOURCE_PATH" >> /root/.bashrc \
-    && echo "export ROS_DOMAIN_ID=97" >> /root/.bashrc
+    && echo "export ROS_DOMAIN_ID=28" >> /root/.bashrc
 
 ENTRYPOINT ["/entrypoint.sh"]
 WORKDIR /root/ros2_ws

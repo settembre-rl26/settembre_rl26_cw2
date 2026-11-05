@@ -179,6 +179,14 @@
       </link>
     </model>
 
+    <!-- ===== Marker ArUco ===== -->
+    <include>
+      <uri>model://aruco_marker_28</uri>
+      <name>aruco_marker_28</name>
+      <!-- Z=0.404 appoggia il marker sopra la superficie dei quadranti -->
+      <pose>0.20 0.15 0.404 0 0 0</pose>
+    </include>
+
     <!-- 4 separatori disposti a croce dal centro verso i bordi del tavolo (Aggiornati) -->
     <!-- 
     <model name="separator_1">
